@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecurePortal — Enterprise Access Gateway</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --ink:#0e0f14; --surface:#f4f1eb; --card:#fdfcf9;
+  --gold:#b8975a; --gold-light:#d4b47a; --gold-pale:#f0e6cc;
+  --rule:#d8d1c3; --muted:#7a746a; --error:#c0392b;
+  --success:#27694e; --admin:#2c3e6b; --legal:#4a2c6b; --billing:#1a5c4a;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--surface);min-height:100vh}
+
+/* ── AUTH ── */
+#auth-page{display:flex;align-items:center;justify-content:center;min-height:100vh;position:relative;overflow:hidden}
+#auth-page::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 50% at 20% 20%,rgba(184,151,90,.08) 0%,transparent 60%),radial-gradient(ellipse 50% 60% at 80% 80%,rgba(44,62,107,.07) 0%,transparent 60%);pointer-events:none}
+.bg-pattern{position:fixed;inset:0;background-image:repeating-linear-gradient(0deg,transparent,transparent 59px,rgba(184,151,90,.06) 59px,rgba(184,151,90,.06) 60px),repeating-linear-gradient(90deg,transparent,transparent 59px,rgba(184,151,90,.06) 59px,rgba(184,151,90,.06) 60px);pointer-events:none}
+.portal{position:relative;z-index:10;width:100%;max-width:480px;padding:16px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:2px;box-shadow:0 2px 4px rgba(14,15,20,.06),0 12px 40px rgba(14,15,20,.1),inset 0 1px 0 rgba(255,255,255,.8);overflow:hidden}
+.card-header{padding:36px 40px 28px;border-bottom:1px solid var(--rule);text-align:center;position:relative}
+.card-header::after{content:'';position:absolute;bottom:-1px;left:50%;transform:translateX(-50%);width:60px;height:2px;background:var(--gold)}
+.logo-mark{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1.5px solid var(--gold);border-radius:2px;margin-bottom:16px;transform:rotate(45deg)}
+.logo-mark span{transform:rotate(-45deg);font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--gold)}
+.portal-name{font-family:'Playfair Display',serif;font-size:22px;font-weight:600;color:var(--ink);letter-spacing:.02em}
+.portal-sub{font-size:12px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin-top:4px}
+.tab-bar{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--rule)}
+.tab-btn{padding:14px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:transparent;border:none;cursor:pointer;transition:color .2s,background .2s;position:relative}
+.tab-btn.active{color:var(--ink);background:rgba(184,151,90,.05)}
+.tab-btn.active::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--gold)}
+.tab-btn:not(.active):hover{color:var(--ink);background:rgba(14,15,20,.02)}
+.form-container{padding:32px 40px 36px}
+.form-panel{display:none;animation:fadeUp .3s ease}
+.form-panel.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.role-label{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:block}
+.role-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:24px}
+.role-card{cursor:pointer;position:relative}
+.role-card input[type="radio"]{position:absolute;opacity:0;width:0;height:0}
+.role-inner{border:1.5px solid var(--rule);border-radius:2px;padding:12px 8px 10px;text-align:center;transition:all .2s;background:transparent;cursor:pointer}
+.role-icon{font-size:20px;display:block;margin-bottom:6px}
+.role-name{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.05em;display:block;transition:color .2s}
+.role-card.legal input:checked+.role-inner{border-color:var(--legal);background:rgba(74,44,107,.07)}
+.role-card.legal input:checked+.role-inner .role-name{color:var(--legal)}
+.role-card.billing input:checked+.role-inner{border-color:var(--billing);background:rgba(26,92,74,.07)}
+.role-card.billing input:checked+.role-inner .role-name{color:var(--billing)}
+.role-card:hover .role-inner{border-color:var(--gold-light);background:rgba(240,230,204,.4)}
+.field-group{margin-bottom:16px}
+.field-group.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label.field-label{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:7px}
+
+/* ── INPUT WRAP: scope the left-icon SVG with a class so it doesn't bleed into the eye button ── */
+.input-wrap{position:relative}
+.input-wrap .field-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--muted);pointer-events:none}
+
+input[type="text"],input[type="email"],input[type="password"],select,textarea{
+  width:100%;padding:11px 14px 11px 38px;font-family:'DM Sans',sans-serif;font-size:14px;
+  color:var(--ink);background:var(--card);border:1.5px solid var(--rule);border-radius:2px;
+  outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,151,90,.12)}
+input.error-field{border-color:var(--error)}
+
+/* ── EYE TOGGLE: sits at right, fully independent of the left icon ── */
+.pw-toggle{
+  position:absolute;right:10px;top:50%;transform:translateY(-50%);
+  width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+  background:none;border:none;cursor:pointer;color:var(--muted);
+  transition:color .2s;z-index:3;padding:0}
+.pw-toggle:hover{color:var(--ink)}
+.pw-toggle svg{display:block;pointer-events:none}
+
+.field-hint{font-size:11px;margin-top:5px;color:var(--muted)}
+.field-hint.error{color:var(--error)}
+.strength-bar{display:flex;gap:4px;margin-top:7px}
+.strength-segment{flex:1;height:3px;border-radius:2px;background:var(--rule);transition:background .3s}
+.strength-segment.weak{background:#c0392b}
+.strength-segment.fair{background:#e67e22}
+.strength-segment.good{background:#f1c40f}
+.strength-segment.strong{background:var(--success)}
+.strength-label{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-top:4px;color:var(--muted)}
+.checkbox-row{display:flex;align-items:flex-start;gap:10px;margin-bottom:20px}
+.checkbox-row input[type="checkbox"]{width:16px;height:16px;margin-top:2px;accent-color:var(--gold);flex-shrink:0;cursor:pointer}
+.checkbox-row label{font-size:12px;color:var(--muted);line-height:1.5;cursor:pointer}
+.checkbox-row label a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--rule)}
+.alert{padding:11px 14px;border-radius:2px;font-size:13px;margin-bottom:18px;display:none;align-items:flex-start;gap:10px}
+.alert.show{display:flex}
+.alert.error{background:rgba(192,57,43,.08);border:1px solid rgba(192,57,43,.2);color:var(--error)}
+.alert.success{background:rgba(39,105,78,.08);border:1px solid rgba(39,105,78,.2);color:var(--success)}
+.alert svg{flex-shrink:0;margin-top:1px}
+.link-subtle{font-size:12px;color:var(--muted);text-decoration:none;display:block;text-align:right;margin-top:-8px;margin-bottom:16px;transition:color .2s;cursor:pointer}
+.link-subtle:hover{color:var(--ink)}
+.btn-primary{width:100%;padding:13px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#fff;background:var(--ink);border:1.5px solid var(--ink);border-radius:2px;cursor:pointer;transition:background .2s,transform .1s;position:relative;overflow:hidden;margin-top:4px}
+.btn-primary::before{content:'';position:absolute;inset:0;background:var(--gold);transform:scaleX(0);transform-origin:left;transition:transform .3s ease}
+.btn-primary:hover::before{transform:scaleX(1)}
+.btn-primary span{position:relative;z-index:1}
+.btn-primary:active{transform:scale(.99)}
+@media(max-width:520px){.form-container{padding:24px 24px 28px}.card-header{padding:28px 24px 22px}.field-group.row{grid-template-columns:1fr}}
+
+/* ── DASHBOARD ── */
+#dash-page{display:none;min-height:100vh;flex-direction:column;background:var(--surface)}
+#dash-page.show{display:flex}
+.top-nav{height:58px;background:var(--card);border-bottom:1px solid var(--rule);display:flex;align-items:center;padding:0 24px;gap:16px;position:sticky;top:0;z-index:50;box-shadow:0 1px 8px rgba(14,15,20,.06)}
+.nav-logo{display:flex;align-items:center;gap:10px;text-decoration:none;flex-shrink:0}
+.nav-logo-mark{width:30px;height:30px;border:1.5px solid var(--gold);border-radius:2px;display:flex;align-items:center;justify-content:center;transform:rotate(45deg)}
+.nav-logo-mark span{transform:rotate(-45deg);font-family:'Playfair Display',serif;font-size:13px;font-weight:700;color:var(--gold)}
+.nav-logo-text{font-family:'Playfair Display',serif;font-size:16px;font-weight:600;color:var(--ink)}
+.nav-spacer{flex:1}
+.nav-user{display:flex;align-items:center;gap:10px;padding:6px 12px;border:1px solid var(--rule);border-radius:2px;background:var(--surface)}
+.nav-user-avatar{width:28px;height:28px;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex-shrink:0}
+.nav-user-info{line-height:1.3}
+.nav-user-name{font-size:13px;font-weight:600;color:var(--ink)}
+.nav-user-dept{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.btn-nav-logout{padding:7px 14px;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);background:transparent;border:1.5px solid var(--rule);border-radius:2px;cursor:pointer;transition:all .2s;white-space:nowrap}
+.btn-nav-logout:hover{color:var(--error);border-color:var(--error)}
+.dash-layout{display:flex;flex:1;overflow:hidden;height:calc(100vh - 58px)}
+.sidebar{width:240px;background:var(--card);border-right:1px solid var(--rule);display:flex;flex-direction:column;padding:20px 0;flex-shrink:0;overflow-y:auto}
+.sidebar-section{margin-bottom:8px}
+.sidebar-label{font-size:9px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);padding:0 18px;margin-bottom:6px;display:block}
+.sidebar-item{display:flex;align-items:center;gap:10px;padding:9px 18px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;transition:all .15s;border-left:2px solid transparent}
+.sidebar-item svg{width:15px;height:15px;flex-shrink:0}
+.sidebar-item:hover{color:var(--ink);background:rgba(184,151,90,.05)}
+.sidebar-item.active{color:var(--ink);background:rgba(184,151,90,.08);border-left-color:var(--gold);font-weight:600}
+.sidebar-badge{margin-left:auto;background:var(--gold);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:10px;min-width:18px;text-align:center}
+.dash-main{flex:1;overflow-y:auto;padding:28px 32px}
+.page-section{display:none;animation:fadeUp .3s ease}
+.page-section.active{display:block}
+.page-hd{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px;gap:16px}
+.page-title{font-family:'Playfair Display',serif;font-size:26px;font-weight:600;color:var(--ink)}
+.page-subtitle{font-size:13px;color:var(--muted);margin-top:4px}
+.btn-action{padding:10px 18px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--ink);border:1.5px solid var(--ink);border-radius:2px;cursor:pointer;transition:all .2s;white-space:nowrap;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.btn-action:hover{background:var(--gold);border-color:var(--gold)}
+.btn-secondary{padding:10px 18px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:transparent;border:1.5px solid var(--rule);border-radius:2px;cursor:pointer;transition:all .2s;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn-secondary:hover{color:var(--ink);border-color:var(--ink)}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:28px}
+.stat-card{background:var(--card);border:1px solid var(--rule);border-radius:2px;padding:18px 20px}
+.stat-label{font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.stat-value{font-family:'Playfair Display',serif;font-size:28px;font-weight:600;color:var(--ink)}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:4px}
+.table-wrap{background:var(--card);border:1px solid var(--rule);border-radius:2px;overflow:hidden;margin-bottom:24px}
+.table-head{padding:14px 20px;border-bottom:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between}
+.table-head-title{font-size:13px;font-weight:600;color:var(--ink)}
+.table-head-sub{font-size:11px;color:var(--muted)}
+table{width:100%;border-collapse:collapse}
+th{padding:10px 16px;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;border-bottom:1px solid var(--rule);background:rgba(244,241,235,.4)}
+td{padding:12px 16px;font-size:13px;color:var(--ink);border-bottom:1px solid rgba(216,209,195,.5)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(184,151,90,.03)}
+.doc-name{font-weight:500}
+.doc-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.status{display:inline-block;padding:3px 10px;border-radius:2px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.status.owned{background:rgba(184,151,90,.12);color:#8a6c30}
+.status.pending{background:rgba(44,62,107,.1);color:var(--admin)}
+.status.approved{background:rgba(39,105,78,.1);color:var(--success)}
+.status.rejected{background:rgba(192,57,43,.1);color:var(--error)}
+.status.legal{background:rgba(74,44,107,.1);color:var(--legal)}
+.status.billing{background:rgba(26,92,74,.1);color:var(--billing)}
+.status.admin{background:rgba(44,62,107,.1);color:var(--admin)}
+.empty-state{text-align:center;padding:48px 20px;color:var(--muted)}
+.empty-state svg{opacity:.25;margin-bottom:14px}
+.empty-state p{font-size:13px}
+.tbl-actions{display:flex;gap:8px;flex-wrap:wrap}
+.tbl-btn{padding:4px 10px;font-size:11px;font-weight:600;letter-spacing:.06em;border-radius:2px;cursor:pointer;border:1px solid;transition:all .15s;background:transparent;font-family:'DM Sans',sans-serif}
+.tbl-btn.primary{color:var(--ink);border-color:var(--rule)}
+.tbl-btn.primary:hover{border-color:var(--gold);color:var(--gold)}
+.tbl-btn.danger{color:var(--error);border-color:rgba(192,57,43,.3)}
+.tbl-btn.danger:hover{background:rgba(192,57,43,.08)}
+.tbl-btn.approve{color:var(--success);border-color:rgba(39,105,78,.3)}
+.tbl-btn.approve:hover{background:rgba(39,105,78,.08)}
+.tbl-btn.reject{color:var(--error);border-color:rgba(192,57,43,.3)}
+.tbl-btn.reject:hover{background:rgba(192,57,43,.08)}
+.badge-role{display:inline-block;padding:3px 10px;border-radius:2px;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.badge-role.admin{background:rgba(44,62,107,.1);color:var(--admin)}
+.badge-role.legal{background:rgba(74,44,107,.1);color:var(--legal)}
+.badge-role.billing{background:rgba(26,92,74,.1);color:var(--billing)}
+
+/* ── MODAL ── */
+.modal-overlay{display:none;position:fixed;inset:0;z-index:200;align-items:center;justify-content:center;padding:20px;background:rgba(14,15,20,.55);backdrop-filter:blur(4px)}
+.modal-overlay.show{display:flex}
+.modal{background:var(--card);border:1px solid var(--rule);border-radius:2px;box-shadow:0 24px 80px rgba(14,15,20,.3);width:100%;max-width:500px;animation:riseUp .3s ease}
+@keyframes riseUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.modal-header{padding:20px 24px 16px;border-bottom:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-family:'Playfair Display',serif;font-size:20px;font-weight:600;color:var(--ink)}
+.modal-close{width:28px;height:28px;border-radius:2px;border:1px solid var(--rule);background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);transition:all .15s}
+.modal-close:hover{color:var(--ink);border-color:var(--ink)}
+.modal-body{padding:24px}
+.modal-footer{padding:16px 24px;border-top:1px solid var(--rule);display:flex;gap:10px;justify-content:flex-end}
+.mfield{margin-bottom:18px}
+.mfield label{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:7px}
+.mfield input[type="text"],.mfield select,.mfield textarea{width:100%;padding:10px 14px;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--ink);background:var(--surface);border:1.5px solid var(--rule);border-radius:2px;outline:none;transition:border-color .2s,box-shadow .2s}
+.mfield input:focus,.mfield select:focus,.mfield textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,151,90,.12)}
+.mfield textarea{min-height:90px;resize:vertical}
+.file-drop{border:1.5px dashed var(--rule);border-radius:2px;padding:24px;text-align:center;cursor:pointer;transition:all .2s;background:var(--surface)}
+.file-drop:hover{border-color:var(--gold);background:var(--gold-pale)}
+.file-drop p{font-size:13px;color:var(--muted)}
+.file-drop small{font-size:11px;color:var(--muted);opacity:.7}
+.file-name{font-size:12px;font-weight:600;color:var(--ink);margin-top:8px}
+
+/* ── TOAST ── */
+.toast-wrap{position:fixed;top:70px;right:20px;z-index:300;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:var(--ink);color:#fff;padding:12px 16px;border-radius:2px;font-size:13px;font-weight:500;box-shadow:0 8px 24px rgba(14,15,20,.25);animation:toastIn .3s ease;max-width:300px}
+.toast.success{background:var(--success)}
+.toast.error{background:var(--error)}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+
+/* ── FILE VIEWER MODAL ── */
+.modal.modal-lg{max-width:860px;max-height:92vh;display:flex;flex-direction:column}
+.modal.modal-lg .modal-body{flex:1;overflow:hidden;padding:0;display:flex;flex-direction:column}
+.viewer-toolbar{display:flex;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid var(--rule);background:var(--surface);flex-shrink:0}
+.viewer-toolbar-title{font-size:13px;font-weight:600;color:var(--ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewer-type-badge{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:2px;flex-shrink:0}
+.viewer-type-badge.img{background:rgba(44,62,107,.1);color:var(--admin)}
+.viewer-type-badge.pdf{background:rgba(192,57,43,.1);color:var(--error)}
+.viewer-type-badge.word{background:rgba(44,62,107,.12);color:#1a4a8a}
+.viewer-type-badge.excel{background:rgba(26,92,74,.12);color:var(--billing)}
+.viewer-type-badge.none{background:rgba(122,116,106,.1);color:var(--muted)}
+.sheet-tabs{display:flex;gap:4px;padding:8px 16px;border-bottom:1px solid var(--rule);background:var(--surface);overflow-x:auto;flex-shrink:0}
+.sheet-tab{padding:4px 12px;font-size:11px;font-weight:600;letter-spacing:.06em;border-radius:2px;cursor:pointer;border:1px solid var(--rule);background:transparent;color:var(--muted);transition:all .15s;white-space:nowrap;font-family:'DM Sans',sans-serif}
+.sheet-tab.active{background:var(--billing);border-color:var(--billing);color:#fff}
+.viewer-scroll{flex:1;overflow:auto;background:#f0ede6}
+.viewer-img-wrap{display:flex;align-items:center;justify-content:center;min-height:400px;padding:20px}
+.viewer-img{max-width:100%;max-height:70vh;object-fit:contain;display:block;box-shadow:0 4px 24px rgba(0,0,0,.15)}
+.viewer-pdf{width:100%;height:70vh;border:none;display:block}
+.viewer-doc-content{width:100%;min-height:400px;background:#fff;padding:32px 40px;font-family:'Times New Roman',serif;font-size:14px;line-height:1.7;color:#222}
+.viewer-doc-content table{border-collapse:collapse;width:100%;margin:12px 0}
+.viewer-doc-content th,.viewer-doc-content td{border:1px solid #ccc;padding:6px 10px;font-size:13px}
+.viewer-doc-content th{background:#f5f5f5;font-weight:700}
+.viewer-excel-content{width:100%;min-height:400px;background:#fff;padding:16px 20px;font-family:'DM Sans',sans-serif;font-size:13px;overflow-x:auto}
+.viewer-excel-content table{border-collapse:collapse;min-width:100%}
+.viewer-excel-content td,.viewer-excel-content th{border:1px solid #d0d0d0;padding:5px 10px;white-space:nowrap}
+.viewer-excel-content tr:nth-child(1) td{background:#e8f4e8;font-weight:600}
+.viewer-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:80px 20px;color:var(--muted);font-size:13px;min-height:300px}
+.spinner{width:32px;height:32px;border:2.5px solid var(--rule);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.viewer-no-file{text-align:center;padding:60px 20px;color:var(--muted);min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.viewer-no-file svg{opacity:.2}
+.viewer-no-file p{font-size:13px}
+
+@media(max-width:768px){.sidebar{width:180px}.stat-grid{grid-template-columns:1fr 1fr}.dash-main{padding:20px 16px}}
+@media(max-width:600px){.sidebar{display:none}.stat-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="bg-pattern" id="bg-pat"></div>
+
+<!-- ══════════ AUTH PAGE ══════════ -->
+<div id="auth-page">
+  <div class="portal">
+    <div class="card">
+      <div class="card-header">
+        <div class="logo-mark"><span>S</span></div>
+        <div class="portal-name">SecurePortal</div>
+        <div class="portal-sub">Enterprise Access Gateway</div>
+      </div>
+      <div class="tab-bar">
+        <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Sign In</button>
+        <button class="tab-btn" id="tab-register" onclick="switchTab('register')">Register</button>
+      </div>
+      <div class="form-container">
+
+        <!-- LOGIN -->
+        <div class="form-panel active" id="panel-login">
+          <div class="alert error" id="login-alert">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span id="login-alert-msg">Invalid username or password.</span>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="login-username">Username</label>
+            <div class="input-wrap">
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <input type="text" id="login-username" placeholder="Enter username" autocomplete="username">
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="login-password">Password</label>
+            <div class="input-wrap">
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <input type="password" id="login-password" placeholder="Enter password" autocomplete="current-password" style="padding-right:42px">
+              <button class="pw-toggle" type="button" id="login-pw-btn" aria-label="Toggle password visibility">
+                <svg id="login-pw-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <a class="link-subtle" onclick="showForgot()">Forgot password?</a>
+          <button class="btn-primary" onclick="handleLogin()"><span>Sign In to Portal</span></button>
+        </div>
+
+        <!-- REGISTER -->
+        <div class="form-panel" id="panel-register">
+          <div class="alert error" id="reg-alert">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span id="reg-alert-msg">Please fix the errors below.</span>
+          </div>
+          <div class="alert success" id="reg-success">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Account created! You can now sign in.</span>
+          </div>
+          <span class="role-label">Department (select one)</span>
+          <div class="role-grid">
+            <label class="role-card legal">
+              <input type="radio" name="reg-role" value="Legal Department">
+              <div class="role-inner"><span class="role-icon">⚖️</span><span class="role-name">Legal Dept.</span></div>
+            </label>
+            <label class="role-card billing">
+              <input type="radio" name="reg-role" value="Billing Department">
+              <div class="role-inner"><span class="role-icon">💳</span><span class="role-name">Billing Dept.</span></div>
+            </label>
+          </div>
+          <div class="field-group row">
+            <div>
+              <label class="field-label" for="reg-fname">First Name</label>
+              <div class="input-wrap">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <input type="text" id="reg-fname" placeholder="First name">
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="reg-lname">Last Name</label>
+              <div class="input-wrap">
+                <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <input type="text" id="reg-lname" placeholder="Last name">
+              </div>
+            </div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="reg-username">Username</label>
+            <div class="input-wrap">
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <input type="text" id="reg-username" placeholder="Choose a username" oninput="checkUsername()">
+            </div>
+            <div class="field-hint" id="username-hint"></div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="reg-email">Email Address</label>
+            <div class="input-wrap">
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              <input type="email" id="reg-email" placeholder="you@company.com" oninput="validateEmailField()">
+            </div>
+            <div class="field-hint" id="email-hint">e.g. you@gmail.com, you@company.com</div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="reg-password">Password</label>
+            <div class="input-wrap">
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <input type="password" id="reg-password" placeholder="Min. 8 characters" oninput="updateStrength()" autocomplete="new-password" style="padding-right:42px">
+              <button class="pw-toggle" type="button" id="reg-pw-btn" aria-label="Toggle password visibility">
+                <svg id="reg-pw-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <div class="strength-bar"><div class="strength-segment" id="s1"></div><div class="strength-segment" id="s2"></div><div class="strength-segment" id="s3"></div><div class="strength-segment" id="s4"></div></div>
+            <div class="strength-label" id="strength-label"></div>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="reg-confirm">Confirm Password</label>
+            <div class="input-wrap">
+              <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <input type="password" id="reg-confirm" placeholder="Repeat password" autocomplete="new-password">
+            </div>
+          </div>
+          <div class="checkbox-row">
+            <input type="checkbox" id="reg-terms">
+            <label for="reg-terms">I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a></label>
+          </div>
+          <button class="btn-primary" onclick="handleRegister()"><span>Create Account</span></button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ DASHBOARD PAGE ══════════ -->
+<div id="dash-page">
+  <nav class="top-nav">
+    <div class="nav-logo">
+      <div class="nav-logo-mark"><span>S</span></div>
+      <span class="nav-logo-text">SecurePortal</span>
+    </div>
+    <div class="nav-spacer"></div>
+    <div class="nav-user">
+      <div class="nav-user-avatar" id="nav-avatar">A</div>
+      <div class="nav-user-info">
+        <div class="nav-user-name" id="nav-name">—</div>
+        <div class="nav-user-dept" id="nav-dept">—</div>
+      </div>
+    </div>
+    <button class="btn-nav-logout" onclick="handleLogout()">Sign Out</button>
+  </nav>
+
+  <div class="dash-layout">
+    <aside class="sidebar" id="sidebar">
+      <!-- Overview: all roles -->
+      <div class="sidebar-section">
+        <span class="sidebar-label">Overview</span>
+        <div class="sidebar-item active" onclick="navTo('overview',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          Dashboard
+        </div>
+      </div>
+
+      <!-- Dept section: Legal & Billing only -->
+      <div class="sidebar-section" id="dept-section" style="display:none">
+        <span class="sidebar-label">Documents</span>
+        <div class="sidebar-item" onclick="navTo('my-docs',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          My Documents
+        </div>
+        <div class="sidebar-item" onclick="navTo('send-docs',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          Send to Dept.
+        </div>
+        <div class="sidebar-item" onclick="navTo('inbox',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+          Inbox
+          <span class="sidebar-badge" id="inbox-badge" style="display:none">0</span>
+        </div>
+      </div>
+
+      <!-- Admin section -->
+      <div class="sidebar-section" id="admin-section" style="display:none">
+        <span class="sidebar-label">Administration</span>
+        <div class="sidebar-item" onclick="navTo('users',this)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Users
+        </div>
+      </div>
+    </aside>
+
+    <main class="dash-main">
+      <!-- OVERVIEW -->
+      <div class="page-section active" id="section-overview">
+        <div class="page-hd">
+          <div class="page-hd-text">
+            <div class="page-title" id="ov-title">Dashboard</div>
+            <div class="page-subtitle" id="ov-sub">Welcome back.</div>
+          </div>
+          <!-- Add doc button for dept users, visible from overview too -->
+          <button class="btn-action" id="ov-add-btn" style="display:none" onclick="openAddDocModal()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Document
+          </button>
+        </div>
+        <div class="stat-grid" id="stat-grid"></div>
+        <div class="table-wrap">
+          <div class="table-head">
+            <div><div class="table-head-title" id="ov-recent-title">Recent Documents</div><div class="table-head-sub" id="ov-recent-sub">Your latest uploaded files</div></div>
+          </div>
+          <div id="recent-docs-body"></div>
+        </div>
+      </div>
+
+      <!-- MY DOCUMENTS -->
+      <div class="page-section" id="section-my-docs">
+        <div class="page-hd">
+          <div class="page-hd-text"><div class="page-title">My Documents</div><div class="page-subtitle">Documents you have uploaded</div></div>
+          <button class="btn-action" onclick="openAddDocModal()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Document
+          </button>
+        </div>
+        <div class="table-wrap"><div id="my-docs-body"></div></div>
+      </div>
+
+      <!-- SEND DOCS -->
+      <div class="page-section" id="section-send-docs">
+        <div class="page-hd">
+          <div class="page-hd-text"><div class="page-title">Send to Department</div><div class="page-subtitle">Submit documents to another department for review</div></div>
+        </div>
+        <div class="table-wrap">
+          <div class="table-head">
+            <div><div class="table-head-title">Sent Submissions</div><div class="table-head-sub">Documents submitted to other departments</div></div>
+            <button class="btn-action" onclick="openSendModal()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              Send Document
+            </button>
+          </div>
+          <div id="sent-body"></div>
+        </div>
+      </div>
+
+      <!-- INBOX -->
+      <div class="page-section" id="section-inbox">
+        <div class="page-hd">
+          <div class="page-hd-text"><div class="page-title">Inbox</div><div class="page-subtitle">Documents submitted to your department</div></div>
+        </div>
+        <div class="table-wrap"><div id="inbox-body"></div></div>
+      </div>
+
+      <!-- ADMIN: USERS -->
+      <div class="page-section" id="section-users">
+        <div class="page-hd">
+          <div class="page-hd-text"><div class="page-title">Users</div><div class="page-subtitle">All registered portal accounts</div></div>
+        </div>
+        <div class="table-wrap"><div id="users-body"></div></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ══════════ MODALS ══════════ -->
+
+<!-- Add Document -->
+<div class="modal-overlay" id="modal-add-doc">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add Document</div>
+      <button class="modal-close" onclick="closeModal('modal-add-doc')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="mfield"><label>Document Title</label><input type="text" id="doc-title" placeholder="e.g. Contract Agreement Q2"></div>
+      <div class="mfield">
+        <label>Category</label>
+        <select id="doc-category">
+          <option value="">Select category…</option>
+          <option>Contract</option><option>Invoice</option><option>Agreement</option>
+          <option>Policy</option><option>Report</option><option>Correspondence</option><option>Other</option>
+        </select>
+      </div>
+      <div class="mfield"><label>Notes (optional)</label><textarea id="doc-notes" placeholder="Brief description or notes…"></textarea></div>
+      <div class="mfield">
+        <label>Attach File</label>
+        <div class="file-drop" id="file-drop-zone" onclick="document.getElementById('file-input').click()">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="display:block;margin:0 auto 8px;color:var(--muted)"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <p>Click to select a file</p>
+          <small>Image, PDF, DOCX, XLSX, CSV · stored in-session</small>
+          <div class="file-name" id="chosen-file"></div>
+        </div>
+        <input type="file" id="file-input" style="display:none" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv" onchange="onFileChosen()">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-add-doc')">Cancel</button>
+      <button class="btn-action" onclick="handleAddDoc()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Save Document
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Send Document -->
+<div class="modal-overlay" id="modal-send">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Send to Department</div>
+      <button class="modal-close" onclick="closeModal('modal-send')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="mfield"><label>Select Document</label><select id="send-doc-select"><option value="">Choose a document…</option></select></div>
+      <div class="mfield"><label>Send To</label><select id="send-to-dept"><option value="">Choose department…</option></select></div>
+      <div class="mfield"><label>Message (optional)</label><textarea id="send-message" placeholder="Add a note for the recipient…"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-send')">Cancel</button>
+      <button class="btn-action" onclick="handleSend()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        Submit
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- File Viewer -->
+<div class="modal-overlay" id="modal-file-viewer">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <div class="modal-title">File Viewer</div>
+      <button class="modal-close" onclick="closeModal('modal-file-viewer')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div id="viewer-toolbar-slot"></div>
+    <div id="viewer-sheet-tabs" style="display:none" class="sheet-tabs"></div>
+    <div class="modal-body">
+      <div class="viewer-scroll" id="viewer-scroll-area">
+        <div class="viewer-loading"><div class="spinner"></div><span>Loading…</span></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal('modal-file-viewer')">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+/* ════════════════════════════════
+   DATA STORE
+════════════════════════════════ */
+let users       = JSON.parse(localStorage.getItem('sp_users') || '[]');
+let documents   = JSON.parse(localStorage.getItem('sp_docs')  || '[]');
+let submissions = JSON.parse(localStorage.getItem('sp_subs')  || '[]');
+let currentUser = null;
+
+// fileBlobs: in-memory Map docId -> { dataUrl, fileName, fileType }
+// Survives session; cleared on page reload (intentional — large binary not in localStorage)
+const fileBlobs = new Map();
+
+function saveUsers() { localStorage.setItem('sp_users', JSON.stringify(users)); }
+function saveDocs()  {
+  // Strip fileData from localStorage entries (stored in fileBlobs instead)
+  const stripped = documents.map(d => { const {fileData,...rest}=d; return rest; });
+  localStorage.setItem('sp_docs', JSON.stringify(stripped));
+}
+function saveSubs()  { localStorage.setItem('sp_subs',  JSON.stringify(submissions)); }
+
+// Seed admin
+if (!users.find(u => u.role === 'Admin')) {
+  users.push({ id:'admin', username:'admin', password:'Admin@1234', email:'admin@secureportal.com',
+    firstName:'System', lastName:'Administrator', role:'Admin', createdAt:new Date().toISOString() });
+  saveUsers();
+}
+
+/* ════════════════════════════════
+   EYE TOGGLE — wired via addEventListener, no inline onclick
+════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  wireEye('login-pw-btn', 'login-password', 'login-pw-icon');
+  wireEye('reg-pw-btn',   'reg-password',   'reg-pw-icon');
+});
+
+function wireEye(btnId, inputId, iconId) {
+  const btn   = document.getElementById(btnId);
+  const input = document.getElementById(inputId);
+  const icon  = document.getElementById(iconId);
+  if (!btn || !input || !icon) return;
+  btn.addEventListener('click', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const showing = input.type === 'text';
+    input.type = showing ? 'password' : 'text';
+    icon.innerHTML = showing
+      ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
+      : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
+  });
+}
+
+/* ════════════════════════════════
+   AUTH HELPERS
+════════════════════════════════ */
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.form-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  document.getElementById('panel-'+tab).classList.add('active');
+  clearAlerts();
+}
+function clearAlerts() { document.querySelectorAll('.alert').forEach(a => a.classList.remove('show')); }
+function showAlert(id, msg) {
+  const el=document.getElementById(id), m=document.getElementById(id+'-msg');
+  if(m&&msg) m.textContent=msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),5000);
+}
+function isValidEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
+function validateEmailField() {
+  const v=document.getElementById('reg-email').value.trim(), h=document.getElementById('email-hint'), i=document.getElementById('reg-email');
+  if(!v){h.textContent='e.g. you@gmail.com';h.className='field-hint';h.style.color='';i.classList.remove('error-field');return;}
+  if(!isValidEmail(v)){h.textContent='Invalid email.';h.className='field-hint error';i.classList.add('error-field');}
+  else{h.textContent='✓ Valid email';h.className='field-hint';h.style.color='var(--success)';i.classList.remove('error-field');}
+}
+function checkUsername() {
+  const v=document.getElementById('reg-username').value.trim(), h=document.getElementById('username-hint');
+  if(!v){h.textContent='';return;}
+  if(v.length<3){h.textContent='Min. 3 characters.';h.className='field-hint error';return;}
+  if(!/^[a-zA-Z0-9_]+$/.test(v)){h.textContent='Letters, numbers, underscore only.';h.className='field-hint error';return;}
+  if(users.find(u=>u.username.toLowerCase()===v.toLowerCase())){h.textContent='✗ Username taken.';h.className='field-hint error';}
+  else{h.textContent='✓ Available.';h.className='field-hint';h.style.color='var(--success)';}
+}
+function getStrength(pw) {
+  let s=0;
+  if(pw.length>=8)s++;if(pw.length>=12)s++;
+  if(/[A-Z]/.test(pw)&&/[a-z]/.test(pw))s++;
+  if(/[0-9]/.test(pw))s++;if(/[^a-zA-Z0-9]/.test(pw))s++;
+  if(s<=1)return{level:1,label:'Weak',cls:'weak'};
+  if(s<=2)return{level:2,label:'Fair',cls:'fair'};
+  if(s<=3)return{level:3,label:'Good',cls:'good'};
+  return{level:4,label:'Strong',cls:'strong'};
+}
+function updateStrength() {
+  const pw=document.getElementById('reg-password').value;
+  const segs=['s1','s2','s3','s4'].map(i=>document.getElementById(i));
+  const lbl=document.getElementById('strength-label');
+  segs.forEach(s=>s.className='strength-segment');
+  if(!pw){lbl.textContent='';return;}
+  const{level,label,cls}=getStrength(pw);
+  for(let i=0;i<level;i++)segs[i].classList.add(cls);
+  lbl.textContent=label;
+  lbl.style.color=level===4?'var(--success)':level===3?'#c9a227':level===2?'#e67e22':'var(--error)';
+}
+function showForgot() {
+  const el=document.getElementById('login-alert');
+  el.className='alert success show';
+  document.getElementById('login-alert-msg').textContent='Password reset link sent to your registered email.';
+  setTimeout(()=>el.classList.remove('show'),5000);
+}
+
+/* ════════════════════════════════
+   REGISTER
+════════════════════════════════ */
+function handleRegister() {
+  clearAlerts();
+  const role=document.querySelector('input[name="reg-role"]:checked');
+  const fname=document.getElementById('reg-fname').value.trim();
+  const lname=document.getElementById('reg-lname').value.trim();
+  const username=document.getElementById('reg-username').value.trim();
+  const email=document.getElementById('reg-email').value.trim();
+  const password=document.getElementById('reg-password').value;
+  const confirm=document.getElementById('reg-confirm').value;
+  const terms=document.getElementById('reg-terms').checked;
+  if(!role){showAlert('reg-alert','Please select a department.');return;}
+  if(!fname){showAlert('reg-alert','First name is required.');return;}
+  if(!lname){showAlert('reg-alert','Last name is required.');return;}
+  if(!username||username.length<3||!/^[a-zA-Z0-9_]+$/.test(username)){showAlert('reg-alert','Enter a valid username (min. 3 chars, letters/numbers/underscore).');return;}
+  if(users.find(u=>u.username.toLowerCase()===username.toLowerCase())){showAlert('reg-alert','Username already taken.');return;}
+  if(!isValidEmail(email)){showAlert('reg-alert','Enter a valid email address.');return;}
+  if(users.find(u=>u.email.toLowerCase()===email.toLowerCase())){showAlert('reg-alert','Email already registered.');return;}
+  if(password.length<8){showAlert('reg-alert','Password must be at least 8 characters.');return;}
+  if(getStrength(password).level<2){showAlert('reg-alert','Password too weak.');return;}
+  if(password!==confirm){showAlert('reg-alert','Passwords do not match.');return;}
+  if(!terms){showAlert('reg-alert','You must agree to the Terms of Service.');return;}
+  users.push({id:'u_'+Date.now(),username,password,email,firstName:fname,lastName:lname,role:role.value,createdAt:new Date().toISOString()});
+  saveUsers();
+  document.getElementById('reg-success').classList.add('show');
+  ['reg-fname','reg-lname','reg-username','reg-email','reg-password','reg-confirm'].forEach(id=>{
+    document.getElementById(id).value='';document.getElementById(id).classList.remove('error-field');
+  });
+  document.querySelectorAll('input[name="reg-role"]').forEach(r=>r.checked=false);
+  document.getElementById('reg-terms').checked=false;
+  document.getElementById('email-hint').textContent='e.g. you@gmail.com';document.getElementById('email-hint').style.color='';
+  document.getElementById('username-hint').textContent='';document.getElementById('strength-label').textContent='';
+  ['s1','s2','s3','s4'].forEach(id=>document.getElementById(id).className='strength-segment');
+  setTimeout(()=>switchTab('login'),2200);
+}
+
+/* ════════════════════════════════
+   LOGIN
+════════════════════════════════ */
+function handleLogin() {
+  clearAlerts();
+  const username=document.getElementById('login-username').value.trim();
+  const password=document.getElementById('login-password').value;
+  if(!username||!password){showAlert('login-alert','Please enter your username and password.');return;}
+  const user=users.find(u=>u.username.toLowerCase()===username.toLowerCase()&&u.password===password);
+  if(!user){showAlert('login-alert','Invalid username or password.');document.getElementById('login-password').value='';return;}
+  currentUser=user;
+  openDashboard(user);
+}
+
+/* ════════════════════════════════
+   DASHBOARD OPEN / LOGOUT
+════════════════════════════════ */
+function openDashboard(user) {
+  document.getElementById('auth-page').style.display='none';
+  document.getElementById('bg-pat').style.display='none';
+  document.getElementById('dash-page').classList.add('show');
+
+  const initials=(user.firstName[0]+user.lastName[0]).toUpperCase();
+  const av=document.getElementById('nav-avatar');
+  av.textContent=initials;
+  av.style.background=user.role==='Admin'?'var(--admin)':user.role==='Legal Department'?'var(--legal)':'var(--billing)';
+  document.getElementById('nav-name').textContent=user.firstName+' '+user.lastName;
+  document.getElementById('nav-dept').textContent=user.role;
+
+  const isAdmin=user.role==='Admin';
+  const isDept=!isAdmin;
+
+  // Show/hide sidebar sections
+  document.getElementById('dept-section').style.display  = isDept   ? 'block' : 'none';
+  document.getElementById('admin-section').style.display = isAdmin  ? 'block' : 'none';
+
+  // Show add-doc button on overview for dept users
+  document.getElementById('ov-add-btn').style.display = isDept ? 'flex' : 'none';
+
+  // Adjust overview recent table title for admin
+  if (isAdmin) {
+    document.getElementById('ov-recent-title').textContent='All System Documents';
+    document.getElementById('ov-recent-sub').textContent='Recent documents across all departments';
+  } else {
+    document.getElementById('ov-recent-title').textContent='Recent Documents';
+    document.getElementById('ov-recent-sub').textContent='Your latest uploaded files';
+  }
+
+  refreshAll();
+  navTo('overview', document.querySelector('.sidebar-item'));
+}
+
+function handleLogout() {
+  currentUser=null;
+  document.getElementById('auth-page').style.display='flex';
+  document.getElementById('bg-pat').style.display='block';
+  document.getElementById('dash-page').classList.remove('show');
+  document.getElementById('login-username').value='';
+  document.getElementById('login-password').value='';
+  // reset pw field type
+  document.getElementById('login-password').type='password';
+  document.getElementById('login-pw-icon').innerHTML='<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.remove('active'));
+  document.querySelector('.sidebar-item').classList.add('active');
+}
+
+/* ════════════════════════════════
+   NAVIGATION
+════════════════════════════════ */
+function navTo(section, el) {
+  document.querySelectorAll('.sidebar-item').forEach(i=>i.classList.remove('active'));
+  if(el) el.classList.add('active');
+  document.querySelectorAll('.page-section').forEach(s=>s.classList.remove('active'));
+  const sec=document.getElementById('section-'+section);
+  if(sec) sec.classList.add('active');
+  refreshSection(section);
+}
+function refreshSection(s) {
+  switch(s){
+    case 'overview':  renderOverview(); break;
+    case 'my-docs':   renderMyDocs();   break;
+    case 'send-docs': renderSent();     break;
+    case 'inbox':     renderInbox();    break;
+    case 'users':     renderUsers();    break;
+  }
+}
+function refreshAll() {
+  renderOverview(); renderMyDocs(); renderSent(); renderInbox();
+  if(currentUser&&currentUser.role==='Admin') renderUsers();
+  updateInboxBadge();
+}
+
+/* ════════════════════════════════
+   RENDER: OVERVIEW
+════════════════════════════════ */
+function renderOverview() {
+  if(!currentUser) return;
+  const u=currentUser;
+  document.getElementById('ov-title').textContent='Welcome, '+u.firstName;
+  document.getElementById('ov-sub').textContent=u.role+' · '+new Date().toLocaleTimeString();
+
+  const myDocs=documents.filter(d=>d.ownerId===u.id);
+  const mySent=submissions.filter(s=>s.fromDept===u.role);
+  const myInbox=submissions.filter(s=>s.toDept===u.role&&s.status==='Pending');
+
+  let statsHtml='';
+  if(u.role==='Admin') {
+    statsHtml=`
+      <div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-value">${users.length}</div><div class="stat-sub">All departments</div></div>
+      <div class="stat-card"><div class="stat-label">All Documents</div><div class="stat-value">${documents.length}</div><div class="stat-sub">System-wide</div></div>
+      <div class="stat-card"><div class="stat-label">Submissions</div><div class="stat-value">${submissions.length}</div><div class="stat-sub">${submissions.filter(s=>s.status==='Pending').length} pending</div></div>`;
+  } else {
+    statsHtml=`
+      <div class="stat-card"><div class="stat-label">My Documents</div><div class="stat-value">${myDocs.length}</div><div class="stat-sub">Uploaded by you</div></div>
+      <div class="stat-card"><div class="stat-label">Sent</div><div class="stat-value">${mySent.length}</div><div class="stat-sub">To other departments</div></div>
+      <div class="stat-card"><div class="stat-label">Inbox</div><div class="stat-value">${myInbox.length}</div><div class="stat-sub">Awaiting review</div></div>`;
+  }
+  document.getElementById('stat-grid').innerHTML=statsHtml;
+
+  const pool = u.role==='Admin' ? [...documents] : myDocs;
+  const recent=[...pool].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,6);
+  const el=document.getElementById('recent-docs-body');
+  if(!recent.length){el.innerHTML=emptyState('No documents yet.');return;}
+  el.innerHTML=`<table><thead><tr><th>Title</th><th>Category</th><th>File</th><th>Date</th><th></th></tr></thead><tbody>
+    ${recent.map(d=>{
+      const owner=users.find(u2=>u2.id===d.ownerId);
+      const hasFile=fileBlobs.has(d.id);
+      return`<tr>
+        <td><div class="doc-name">${esc(d.title)}</div>${u.role==='Admin'?`<div class="doc-meta">${esc(owner?owner.firstName+' '+owner.lastName:'—')}</div>`:''}</td>
+        <td><span class="status owned">${esc(d.category)}</span></td>
+        <td style="font-size:12px;color:var(--muted)">${d.fileName?'📎 '+esc(d.fileName):'—'}</td>
+        <td style="color:var(--muted);font-size:12px">${fmtDate(d.createdAt)}</td>
+        <td>${hasFile?`<button class="tbl-btn primary" onclick="openFileViewer('${d.id}')">View</button>`:''}</td>
+      </tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+
+/* ════════════════════════════════
+   RENDER: MY DOCUMENTS
+════════════════════════════════ */
+function renderMyDocs() {
+  if(!currentUser) return;
+  const myDocs=documents.filter(d=>d.ownerId===currentUser.id).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+  const el=document.getElementById('my-docs-body');
+  if(!myDocs.length){el.innerHTML=emptyState('No documents yet. Click "Add Document" to get started.');return;}
+  el.innerHTML=`<table><thead><tr><th>Title</th><th>Category</th><th>File</th><th>Notes</th><th>Date</th><th>Actions</th></tr></thead><tbody>
+    ${myDocs.map(d=>{
+      const hasFile=fileBlobs.has(d.id);
+      return`<tr>
+        <td><div class="doc-name">${esc(d.title)}</div></td>
+        <td><span class="status owned">${esc(d.category)}</span></td>
+        <td style="font-size:12px;color:var(--muted)">${d.fileName?'📎 '+esc(d.fileName):'—'}</td>
+        <td style="color:var(--muted);font-size:12px;max-width:140px">${esc(d.notes||'—')}</td>
+        <td style="color:var(--muted);font-size:12px">${fmtDate(d.createdAt)}</td>
+        <td><div class="tbl-actions">
+          ${hasFile?`<button class="tbl-btn primary" onclick="openFileViewer('${d.id}')">View</button>`:''}
+          <button class="tbl-btn danger" onclick="deleteDoc('${d.id}')">Delete</button>
+        </div></td>
+      </tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+
+/* ════════════════════════════════
+   RENDER: SENT
+════════════════════════════════ */
+function renderSent() {
+  if(!currentUser) return;
+  const sent=submissions.filter(s=>s.fromDept===currentUser.role).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+  const el=document.getElementById('sent-body');
+  if(!sent.length){el.innerHTML=emptyState('No documents sent yet.');return;}
+  el.innerHTML=`<table><thead><tr><th>Document</th><th>To</th><th>Message</th><th>Status</th><th>Date</th><th></th></tr></thead><tbody>
+    ${sent.map(s=>{
+      const doc=documents.find(d=>d.id===s.docId);
+      const hasFile=doc&&fileBlobs.has(doc.id);
+      return`<tr>
+        <td><div class="doc-name">${esc(doc?doc.title:'[Deleted]')}</div><div class="doc-meta">${doc&&doc.fileName?'📎 '+esc(doc.fileName):''}</div></td>
+        <td><span class="status ${deptCls(s.toDept)}">${esc(s.toDept)}</span></td>
+        <td style="color:var(--muted);font-size:12px;max-width:130px">${esc(s.message||'—')}</td>
+        <td><span class="status ${statusCls(s.status)}">${esc(s.status)}</span></td>
+        <td style="color:var(--muted);font-size:12px">${fmtDate(s.createdAt)}</td>
+        <td>${hasFile?`<button class="tbl-btn primary" onclick="openFileViewer('${doc.id}')">View</button>`:''}</td>
+      </tr>`;
+    }).join('')}
+  </tbody></table>`;
+}
+
+/* ════════════════════════════════
+   RENDER: INBOX
+════════════════════════════════ */
+function renderInbox() {
+  if(!currentUser) return;
+  const inbox=submissions.filter(s=>s.toDept===currentUser.role).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+  const el=document.getElementById('inbox-body');
+  if(!inbox.length){el.innerHTML=emptyState('Your inbox is empty.');updateInboxBadge();return;}
+  el.innerHTML=`<table><thead><tr><th>Document</th><th>From</th><th>Message</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead><tbody>
+    ${inbox.map(s=>{
+      const doc=documents.find(d=>d.id===s.docId);
+      const sender=users.find(u=>u.id===s.fromUserId);
+      const isPending=s.status==='Pending';
+      const hasFile=doc&&fileBlobs.has(doc.id);
+      return`<tr>
+        <td><div class="doc-name">${esc(doc?doc.title:'[Deleted]')}</div>
+            <div class="doc-meta">${esc(doc?doc.category:'')}${doc&&doc.fileName?' · 📎 '+esc(doc.fileName):''}</div></td>
+        <td><span class="status ${deptCls(s.fromDept)}">${esc(s.fromDept)}</span>
+            <div class="doc-meta">${esc(sender?sender.firstName+' '+sender.lastName:'—')}</div></td>
+        <td style="color:var(--muted);font-size:12px;max-width:130px">${esc(s.message||'—')}</td>
+        <td><span class="status ${statusCls(s.status)}">${esc(s.status)}</span></td>
+        <td style="color:var(--muted);font-size:12px">${fmtDate(s.createdAt)}</td>
+        <td><div class="tbl-actions">
+          ${hasFile?`<button class="tbl-btn primary" onclick="openFileViewer('${doc.id}')">View</button>`:''}
+          ${isPending?`
+            <button class="tbl-btn approve" onclick="reviewSub('${s.id}','Approved')">Approve</button>
+            <button class="tbl-btn reject"  onclick="reviewSub('${s.id}','Rejected')">Reject</button>`
+          :`<span style="font-size:11px;color:var(--muted)">${s.status}</span>`}
+        </div></td>
+      </tr>`;
+    }).join('')}
+  </tbody></table>`;
+  updateInboxBadge();
+}
+
+/* ════════════════════════════════
+   RENDER: USERS (admin)
+════════════════════════════════ */
+function renderUsers() {
+  const el=document.getElementById('users-body');
+  el.innerHTML=`<table><thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Department</th><th>Joined</th></tr></thead><tbody>
+    ${users.map(u=>`<tr>
+      <td><div class="doc-name">${esc(u.firstName+' '+u.lastName)}</div></td>
+      <td style="font-size:12px;color:var(--muted)">@${esc(u.username)}</td>
+      <td style="font-size:12px;color:var(--muted)">${esc(u.email)}</td>
+      <td><span class="badge-role ${roleCls(u.role)}">${esc(u.role)}</span></td>
+      <td style="color:var(--muted);font-size:12px">${fmtDate(u.createdAt)}</td>
+    </tr>`).join('')}
+  </tbody></table>`;
+}
+
+/* ════════════════════════════════
+   ADD DOCUMENT
+════════════════════════════════ */
+function openAddDocModal() {
+  document.getElementById('doc-title').value='';
+  document.getElementById('doc-category').value='';
+  document.getElementById('doc-notes').value='';
+  document.getElementById('chosen-file').textContent='';
+  document.getElementById('file-input').value='';
+  openModal('modal-add-doc');
+}
+
+function onFileChosen() {
+  const f=document.getElementById('file-input').files[0];
+  document.getElementById('chosen-file').textContent=f?'📎 '+f.name:'';
+}
+
+function handleAddDoc() {
+  const title=document.getElementById('doc-title').value.trim();
+  const category=document.getElementById('doc-category').value;
+  const notes=document.getElementById('doc-notes').value.trim();
+  const file=document.getElementById('file-input').files[0];
+  if(!title){toast('Document title is required.','error');return;}
+  if(!category){toast('Please select a category.','error');return;}
+
+  const docId='d_'+Date.now();
+
+  function finish(fileName, fileType) {
+    documents.push({ id:docId, title, category, notes, fileName:fileName||null, fileType:fileType||null, ownerId:currentUser.id, createdAt:new Date().toISOString() });
+    saveDocs();
+    closeModal('modal-add-doc');
+    toast('Document added successfully.','success');
+    refreshAll();
+  }
+
+  if(file) {
+    const reader=new FileReader();
+    reader.onload=e=>{
+      // Store blob in-memory map (not localStorage — avoids quota errors)
+      fileBlobs.set(docId,{dataUrl:e.target.result, fileName:file.name, fileType:file.type});
+      finish(file.name, file.type);
+    };
+    reader.onerror=()=>toast('Error reading file.','error');
+    reader.readAsDataURL(file);
+  } else {
+    finish(null, null);
+  }
+}
+
+/* ════════════════════════════════
+   DELETE DOCUMENT
+════════════════════════════════ */
+function deleteDoc(id) {
+  if(!confirm('Delete this document? This cannot be undone.')) return;
+  documents=documents.filter(d=>d.id!==id);
+  submissions=submissions.filter(s=>s.docId!==id);
+  fileBlobs.delete(id);
+  saveDocs(); saveSubs();
+  toast('Document deleted.','success');
+  refreshAll();
+}
+
+/* ════════════════════════════════
+   SEND DOCUMENT
+════════════════════════════════ */
+function openSendModal() {
+  const myDocs=documents.filter(d=>d.ownerId===currentUser.id);
+  const docSel=document.getElementById('send-doc-select');
+  docSel.innerHTML='<option value="">Choose a document…</option>'+myDocs.map(d=>`<option value="${d.id}">${esc(d.title)}</option>`).join('');
+  const deptSel=document.getElementById('send-to-dept');
+  const opts=currentUser.role==='Legal Department'?['Billing Department']:['Legal Department'];
+  deptSel.innerHTML='<option value="">Choose department…</option>'+opts.map(d=>`<option value="${d}">${d}</option>`).join('');
+  document.getElementById('send-message').value='';
+  openModal('modal-send');
+}
+
+function handleSend() {
+  const docId=document.getElementById('send-doc-select').value;
+  const toDept=document.getElementById('send-to-dept').value;
+  const message=document.getElementById('send-message').value.trim();
+  if(!docId){toast('Please select a document.','error');return;}
+  if(!toDept){toast('Please select a destination department.','error');return;}
+  submissions.push({id:'s_'+Date.now(),docId,fromUserId:currentUser.id,fromDept:currentUser.role,toDept,message,status:'Pending',createdAt:new Date().toISOString()});
+  saveSubs();
+  closeModal('modal-send');
+  toast('Document submitted successfully.','success');
+  refreshAll();
+}
+
+/* ════════════════════════════════
+   REVIEW SUBMISSION
+════════════════════════════════ */
+function reviewSub(id, newStatus) {
+  const sub=submissions.find(s=>s.id===id);
+  if(!sub) return;
+  sub.status=newStatus; sub.reviewedAt=new Date().toISOString();
+  saveSubs();
+  toast('Submission '+newStatus.toLowerCase()+'.', newStatus==='Approved'?'success':'error');
+  refreshAll();
+}
+
+/* ════════════════════════════════
+   INBOX BADGE
+════════════════════════════════ */
+function updateInboxBadge() {
+  if(!currentUser) return;
+  const count=submissions.filter(s=>s.toDept===currentUser.role&&s.status==='Pending').length;
+  const badge=document.getElementById('inbox-badge');
+  badge.textContent=count; badge.style.display=count>0?'inline-block':'none';
+}
+
+/* ════════════════════════════════
+   FILE VIEWER
+════════════════════════════════ */
+let _xlsxWB=null;
+
+function openFileViewer(docId) {
+  const doc=documents.find(d=>d.id===docId);
+  if(!doc){toast('Document not found.','error');return;}
+
+  const blob=fileBlobs.get(docId);
+  _xlsxWB=null;
+
+  // Sheet tabs hidden by default
+  const tabsEl=document.getElementById('viewer-sheet-tabs');
+  tabsEl.style.display='none'; tabsEl.innerHTML='';
+
+  // Determine file type from fileName or fileType
+  const fname=doc.fileName||'';
+  const ext=fname.split('.').pop().toLowerCase();
+  const mime=blob?blob.fileType:'';
+  let typeCls='none', typeLabel='Unknown';
+  if(['jpg','jpeg','png','gif','webp','bmp','svg'].includes(ext)||mime.startsWith('image/'))  {typeCls='img';   typeLabel='Image';}
+  else if(ext==='pdf'||mime==='application/pdf')                                              {typeCls='pdf';   typeLabel='PDF';}
+  else if(['doc','docx'].includes(ext)||mime.includes('word')||mime.includes('officedocument.wordprocessingml')) {typeCls='word';  typeLabel='Word';}
+  else if(['xls','xlsx','csv'].includes(ext)||mime.includes('sheet')||mime.includes('excel')||mime==='text/csv'){typeCls='excel'; typeLabel='Excel';}
+
+  document.getElementById('viewer-toolbar-slot').innerHTML=`
+    <div class="viewer-toolbar">
+      <div class="viewer-toolbar-title">${esc(fname||doc.title)}</div>
+      <span class="viewer-type-badge ${typeCls}">${typeLabel}</span>
+    </div>`;
+
+  const scroll=document.getElementById('viewer-scroll-area');
+  scroll.innerHTML='<div class="viewer-loading"><div class="spinner"></div><span>Loading…</span></div>';
+  openModal('modal-file-viewer');
+
+  if(!blob){
+    scroll.innerHTML=`<div class="viewer-no-file">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <p>File not available in this session.</p>
+      <p style="font-size:11px;color:var(--muted)">Files are stored in-memory. Re-upload the document to view it.</p></div>`;
+    return;
+  }
+
+  // Slight delay so modal renders first
+  requestAnimationFrame(()=>setTimeout(()=>{
+    if(typeCls==='img')        renderImageViewer(scroll, blob.dataUrl);
+    else if(typeCls==='pdf')   renderPdfViewer(scroll, blob.dataUrl);
+    else if(typeCls==='word')  renderWordViewer(scroll, blob.dataUrl);
+    else if(typeCls==='excel') renderExcelViewer(scroll, blob.dataUrl, ext);
+    else scroll.innerHTML=`<div class="viewer-no-file">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      <p>Preview not supported for <strong>${esc(ext||'this file type')}</strong>.</p>
+      <p style="font-size:11px;color:var(--muted)">Supported: Images, PDF, Word (.docx), Excel (.xlsx/.csv)</p></div>`;
+  },60));
+}
+
+function renderImageViewer(el, dataUrl) {
+  el.innerHTML=`<div class="viewer-img-wrap"><img class="viewer-img" src="${dataUrl}" alt="Document preview"></div>`;
+}
+
+function renderPdfViewer(el, dataUrl) {
+  el.innerHTML=`<iframe class="viewer-pdf" src="${dataUrl}" title="PDF Viewer"></iframe>`;
+}
+
+function renderWordViewer(el, dataUrl) {
+  if(typeof mammoth==='undefined'){el.innerHTML='<div class="viewer-no-file"><p>Word viewer library not loaded.</p></div>';return;}
+  try {
+    const b64=dataUrl.split(',')[1];
+    const bin=atob(b64);
+    const bytes=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    mammoth.convertToHtml({arrayBuffer:bytes.buffer})
+      .then(r=>{
+        el.innerHTML=`<div class="viewer-doc-content">${r.value||'<p style="color:var(--muted)">Document is empty.</p>'}</div>`;
+      })
+      .catch(e=>{
+        el.innerHTML=`<div class="viewer-no-file"><p>Could not render Word document.</p><p style="font-size:11px;margin-top:6px;color:var(--muted)">${esc(e.message)}</p></div>`;
+      });
+  } catch(e) {
+    el.innerHTML=`<div class="viewer-no-file"><p>Error reading Word file: ${esc(e.message)}</p></div>`;
+  }
+}
+
+function renderExcelViewer(el, dataUrl, ext) {
+  if(typeof XLSX==='undefined'){el.innerHTML='<div class="viewer-no-file"><p>Excel viewer library not loaded.</p></div>';return;}
+  try {
+    let wb;
+    if(ext==='csv') {
+      const text=decodeURIComponent(escape(atob(dataUrl.split(',')[1])));
+      wb=XLSX.read(text,{type:'string'});
+    } else {
+      wb=XLSX.read(dataUrl.split(',')[1],{type:'base64'});
+    }
+    _xlsxWB=wb;
+    const names=wb.SheetNames;
+    const tabs=document.getElementById('viewer-sheet-tabs');
+    if(names.length>1){
+      tabs.style.display='flex';
+      tabs.innerHTML=names.map((n,i)=>`<button class="sheet-tab${i===0?' active':''}" onclick="switchSheet(${i})">${esc(n)}</button>`).join('');
+    }
+    renderSheet(el,0);
+  } catch(e) {
+    el.innerHTML=`<div class="viewer-no-file"><p>Could not render spreadsheet.</p><p style="font-size:11px;margin-top:6px;color:var(--muted)">${esc(e.message)}</p></div>`;
+  }
+}
+
+function switchSheet(idx) {
+  if(!_xlsxWB) return;
+  document.querySelectorAll('.sheet-tab').forEach((t,i)=>t.classList.toggle('active',i===idx));
+  renderSheet(document.getElementById('viewer-scroll-area'), idx);
+}
+
+function renderSheet(el, idx) {
+  const sheet=_xlsxWB.Sheets[_xlsxWB.SheetNames[idx]];
+  const html=XLSX.utils.sheet_to_html(sheet,{editable:false});
+  el.innerHTML=`<div class="viewer-excel-content">${html}</div>`;
+}
+
+/* ════════════════════════════════
+   MODAL HELPERS
+════════════════════════════════ */
+function openModal(id)  { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.modal-overlay').forEach(o=>{
+  o.addEventListener('click',function(e){if(e.target===this)this.classList.remove('show');});
+});
+
+/* ════════════════════════════════
+   TOAST
+════════════════════════════════ */
+function toast(msg,type=''){
+  const w=document.getElementById('toast-wrap');
+  const t=document.createElement('div');
+  t.className='toast'+(type?' '+type:'');
+  t.textContent=msg;
+  w.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';setTimeout(()=>t.remove(),300);},3000);
+}
+
+/* ════════════════════════════════
+   UTILITIES
+════════════════════════════════ */
+function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtDate(iso){if(!iso)return'—';return new Date(iso).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});}
+function deptCls(d){if(!d)return'';if(d.toLowerCase().includes('legal'))return'legal';if(d.toLowerCase().includes('billing'))return'billing';if(d.toLowerCase().includes('admin'))return'admin';return'';}
+function roleCls(r){if(!r)return'';const v=r.toLowerCase();if(v==='admin')return'admin';if(v.includes('legal'))return'legal';if(v.includes('billing'))return'billing';return'';}
+function statusCls(s){switch(s){case'Pending':return'pending';case'Approved':return'approved';case'Rejected':return'rejected';default:return'';}}
+function emptyState(msg){return`<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><p>${esc(msg)}</p></div>`;}
+</script>
+</body>
+</html>
